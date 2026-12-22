@@ -45,8 +45,11 @@ ENTRY = Excuse(
 
 
 def enforce_gate(line: str) -> str:
+    """Gate: exactly one non-blank line of 1..200 characters."""
     if "\n" in line or "\r" in line:
         raise SystemExit("excuse must be one line")
+    if line != line.strip():
+        raise SystemExit("excuse must not carry edge whitespace")
     if not 1 <= len(line) <= CHAR_LIMIT:
         raise SystemExit(f"excuse is {len(line)} chars, gate is 1-{CHAR_LIMIT}")
     return line
@@ -58,11 +61,21 @@ def destination() -> str:
     return os.path.join(folder, "entry.txt")
 
 
+def write_atomically(path: str, line: str) -> None:
+    """Write via a sibling temp file, then read back and verify."""
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(line + "\n")
+    os.replace(tmp, path)
+    with open(path, encoding="utf-8") as handle:
+        if handle.read() != line + "\n":
+            raise SystemExit("entry.txt read-back mismatch")
+
+
 def main() -> int:
     line = enforce_gate(ENTRY.text())
     path = destination()
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(line + "\n")
+    write_atomically(path, line)
     print(f"entry.txt written: {len(line)}/{CHAR_LIMIT} chars")
     return 0
 
